@@ -1,0 +1,1643 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Автовокзал г. Серпов — Управление</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f4f7fb; }
+        .sidebar { background-color: #0f1d33; }
+        .nav-item.active { background-color: #1e66f5; color: white; }
+        .nav-item:hover:not(.active) { background-color: #1a2c47; color: white; }
+        .badge-confirmed { background-color: #dcfce7; color: #166534; }
+        .badge-progress { background-color: #dbeafe; color: #1e40af; }
+        .badge-wait { background-color: #fef9c3; color: #854d0e; }
+        .badge-cancelled { background-color: #fee2e2; color: #991b1b; }
+        .badge-done { background-color: #f3f4f6; color: #374151; }
+        .badge-blocked { background-color: #fee2e2; color: #991b1b; }
+        .badge-active { background-color: #dcfce7; color: #166534; }
+        .progress-bar { height: 6px; background: #e5e7eb; border-radius: 999px; overflow: hidden; }
+        .progress-fill { height: 100%; background: #1e66f5; transition: width .4s ease; }
+
+        body.mobile-mode .sidebar {
+            position: fixed; top: 0; left: 0; height: 100%; z-index: 60;
+            transform: translateX(-100%); transition: transform .25s ease;
+        }
+        body.mobile-mode .sidebar.open { transform: translateX(0); }
+        body.mobile-mode .sidebar-backdrop.active {
+            display: block; position: fixed; inset: 0; background: rgba(15,29,51,.5); z-index: 55;
+        }
+        body.mobile-mode .desktop-table-wrap { display: none; }
+        body.mobile-mode .mobile-cards { display: flex; flex-direction: column; gap: 12px; }
+        body.mobile-mode main { padding: 12px; }
+        body.mobile-mode .stats-grid { grid-template-columns: 1fr !important; }
+        .sidebar-backdrop { display: none; }
+        .mobile-cards { display: none; }
+    </style>
+</head>
+<body class="flex h-screen overflow-hidden">
+
+    <!-- ЭКРАН АВТОРИЗАЦИИ -->
+    <div id="authModal" class="fixed inset-0 bg-slate-900/80 backdrop-blur-sm z-[70] flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl p-6 sm:p-8 w-full max-w-md max-h-[95vh] overflow-y-auto">
+            <div class="flex items-center gap-3 mb-5">
+                <div class="bg-blue-600 text-white p-2.5 rounded-xl"><i class="fa-solid fa-bus text-xl"></i></div>
+                <div>
+                    <h1 class="font-bold text-xl text-slate-800">Автовокзал г. Серпов</h1>
+                    <p class="text-xs text-slate-500">Пассажирские перевозки</p>
+                </div>
+            </div>
+
+            <div class="mb-5">
+                <div class="text-xs text-slate-500 mb-1">Экран</div>
+                <div class="flex gap-2 bg-slate-100 p-1 rounded-lg">
+                    <button type="button" onclick="setAuthScreen('desktop')" id="authScreenDesktop" class="flex-1 py-1.5 rounded-md text-sm font-medium bg-white shadow text-slate-800"><i class="fa-solid fa-desktop mr-1"></i>ПК</button>
+                    <button type="button" onclick="setAuthScreen('mobile')" id="authScreenMobile" class="flex-1 py-1.5 rounded-md text-sm font-medium text-slate-500"><i class="fa-solid fa-mobile-screen mr-1"></i>Телефон</button>
+                </div>
+            </div>
+
+            <div class="flex gap-2 mb-5 bg-slate-100 p-1 rounded-lg">
+                <button onclick="setAuthMode('login')" id="authTabLogin" class="flex-1 py-2 rounded-md text-sm font-medium bg-white shadow text-slate-800">Вход</button>
+                <button onclick="setAuthMode('register')" id="authTabRegister" class="flex-1 py-2 rounded-md text-sm font-medium text-slate-500">Регистрация</button>
+            </div>
+
+            <form id="loginForm" class="space-y-4">
+                <div>
+                    <label class="block text-sm text-slate-600 mb-1">Логин</label>
+                    <input type="text" id="loginUsername" required placeholder="Введите логин" class="w-full border rounded-lg px-3 py-2 focus:outline-blue-500">
+                </div>
+                <div>
+                    <label class="block text-sm text-slate-600 mb-1">Пароль</label>
+                    <input type="password" id="loginPassword" required placeholder="Введите пароль" class="w-full border rounded-lg px-3 py-2 focus:outline-blue-500">
+                </div>
+                <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 rounded-lg transition">Войти</button>
+            </form>
+
+            <form id="registerForm" class="space-y-4 hidden">
+                <div>
+                    <label class="block text-sm text-slate-600 mb-1">Логин</label>
+                    <input type="text" id="regUsername" required placeholder="Придумайте логин" class="w-full border rounded-lg px-3 py-2 focus:outline-blue-500">
+                </div>
+                <div>
+                    <label class="block text-sm text-slate-600 mb-1">Пароль</label>
+                    <input type="password" id="regPassword" required placeholder="Придумайте пароль" class="w-full border rounded-lg px-3 py-2 focus:outline-blue-500">
+                </div>
+                <div>
+                    <label class="block text-sm text-slate-600 mb-1">Имя (необязательно)</label>
+                    <input type="text" id="regName" placeholder="Ваше имя" class="w-full border rounded-lg px-3 py-2 focus:outline-blue-500">
+                </div>
+                <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2.5 rounded-lg transition">Зарегистрироваться</button>
+            </form>
+        </div>
+    </div>
+
+    <div id="sidebarBackdrop" class="sidebar-backdrop" onclick="closeMobileSidebar()"></div>
+
+    <!-- ОСНОВНОЙ ИНТЕРФЕЙС -->
+    <aside id="sidebar" class="sidebar w-64 text-slate-300 flex flex-col justify-between shrink-0">
+        <div>
+            <div class="p-5 flex items-center gap-3 border-b border-slate-700/50">
+                <div class="bg-blue-600 text-white p-2 rounded-lg"><i class="fa-solid fa-bus"></i></div>
+                <div>
+                    <div class="font-bold text-white leading-tight">Автовокзал</div>
+                    <div class="text-xs text-slate-400">г. Серпов</div>
+                </div>
+            </div>
+            <nav class="p-3 space-y-1 text-sm">
+                <a href="#" onclick="switchTab('routes')" id="nav-routes" class="nav-item active flex items-center gap-3 px-4 py-2.5 rounded-lg"><i class="fa-solid fa-house w-5"></i> Рейсы и билеты</a>
+                <a href="#" onclick="switchTab('directions')" id="nav-directions" class="nav-item flex items-center gap-3 px-4 py-2.5 rounded-lg"><i class="fa-solid fa-route w-5"></i> Маршруты</a>
+                <a href="#" onclick="switchTab('carriers')" id="nav-carriers" class="nav-item flex items-center gap-3 px-4 py-2.5 rounded-lg"><i class="fa-solid fa-truck w-5"></i> Перевозчики</a>
+                <a href="#" id="nav-users" onclick="switchTab('users')" class="nav-item flex items-center gap-3 px-4 py-2.5 rounded-lg hidden"><i class="fa-solid fa-users-gear w-5"></i> Пользователи</a>
+                <a href="#" id="nav-admin" onclick="switchTab('admin')" class="nav-item flex items-center gap-3 px-4 py-2.5 rounded-lg hidden"><i class="fa-solid fa-gears w-5"></i> Настройки (админ)</a>
+                <a href="#" onclick="switchTab('routes'); setTimeout(()=>document.getElementById('reviewsBlock').scrollIntoView({behavior:'smooth'}),100)" class="nav-item flex items-center gap-3 px-4 py-2.5 rounded-lg"><i class="fa-regular fa-star w-5"></i> Отзывы и жалобы</a>
+            </nav>
+        </div>
+        <div class="p-4 border-t border-slate-700/50">
+            <button onclick="logout()" class="flex items-center gap-3 text-sm hover:text-white w-full px-2 py-2">
+                <i class="fa-solid fa-arrow-right-from-bracket"></i> Выход
+            </button>
+        </div>
+    </aside>
+
+    <div class="flex-1 flex flex-col overflow-y-auto">
+        <!-- ВЕРХНЯЯ ПАНЕЛЬ -->
+        <header class="bg-white border-b px-4 sm:px-6 py-3 flex items-center justify-between sticky top-0 z-20">
+            <div class="flex items-center gap-3">
+                <button onclick="toggleMobileSidebar()" class="text-slate-700 text-xl p-1" id="burgerBtn" style="display:none;">
+                    <i class="fa-solid fa-bars"></i>
+                </button>
+                <span class="bg-blue-600 text-white px-3 py-1.5 rounded-lg font-medium text-sm hidden sm:inline"><i class="fa-regular fa-calendar mr-1"></i> Управление рейсами</span>
+            </div>
+            <div class="flex items-center gap-3">
+                <div class="text-xs text-slate-500 bg-slate-100 px-3 py-1.5 rounded-lg hidden md:block">
+                    <i class="fa-regular fa-clock mr-1"></i> МСК: <span id="mskTime">--:--</span>
+                </div>
+
+                <div class="relative">
+                    <button onclick="toggleSettingsMenu()" class="text-slate-500 hover:text-slate-800 p-1.5"><i class="fa-solid fa-gear text-lg"></i></button>
+                    <div id="settingsMenu" class="hidden absolute right-0 mt-2 w-64 bg-white border rounded-xl shadow-lg p-3 z-30 text-sm">
+                        <div class="font-semibold text-slate-700 mb-2">Выбор экрана</div>
+                        <button onclick="setScreenMode('desktop')" id="modeDesktopBtn" class="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-100 flex items-center gap-2"><i class="fa-solid fa-desktop"></i> ПК</button>
+                        <button onclick="setScreenMode('mobile')" id="modeMobileBtn" class="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-100 flex items-center gap-2"><i class="fa-solid fa-mobile-screen"></i> Телефон</button>
+                    </div>
+                </div>
+
+                <div class="relative">
+                    <i class="fa-regular fa-bell text-slate-500 text-lg"></i>
+                    <span id="notifBadge" class="absolute -top-1 -right-1 bg-red-500 text-white text-[10px] rounded-full w-4 h-4 flex items-center justify-center">0</span>
+                </div>
+
+                <button onclick="openProfileModal()" class="flex items-center gap-2 hover:bg-slate-50 rounded-lg px-2 py-1">
+                    <div id="userAvatar" class="w-8 h-8 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold text-xs">ИВ</div>
+                    <span class="text-sm font-medium hidden sm:inline" id="userLabel">Владелец (И. Петров)</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- КОНТЕНТ -->
+        <main class="p-4 sm:p-6 space-y-6 max-w-7xl w-full mx-auto">
+
+            <!-- ВКЛАДКА: РЕЙСЫ -->
+            <div id="tab-routes">
+                <div class="flex flex-wrap items-center justify-between gap-4 mb-4">
+                    <div>
+                        <h1 class="text-xl sm:text-2xl font-bold text-slate-800">Рейсы и бронирования</h1>
+                        <p class="text-sm text-slate-500">Боты покупают билеты до выкупа 85–99% мест. При отмене — возврат денег пассажирам.</p>
+                    </div>
+                    <div class="flex gap-2 sm:gap-3 flex-wrap">
+                        <button onclick="exportData()" class="bg-white border px-3 sm:px-4 py-2 rounded-lg text-sm font-medium hover:bg-slate-50"><i class="fa-solid fa-download mr-1"></i> JSON</button>
+                        <button onclick="clearClients()" class="bg-white border border-amber-300 text-amber-700 px-3 sm:px-4 py-2 rounded-lg text-sm font-medium hover:bg-amber-50" title="Сбросить клиентов"><i class="fa-solid fa-user-slash mr-1"></i> Очистить клиентов</button>
+                        <button onclick="clearTickets()" class="bg-white border border-red-300 text-red-700 px-3 sm:px-4 py-2 rounded-lg text-sm font-medium hover:bg-red-50" title="Обнулить все билеты и продажи"><i class="fa-solid fa-ticket mr-1"></i> Очистить билеты</button>
+                        <button onclick="openAddRouteModal()" class="bg-blue-600 hover:bg-blue-700 text-white px-3 sm:px-4 py-2 rounded-lg text-sm font-medium shadow-sm"><i class="fa-solid fa-plus mr-1"></i> Рейс</button>
+                    </div>
+                </div>
+
+                <div class="stats-grid grid grid-cols-1 md:grid-cols-6 gap-4 mb-6">
+                    <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-100 flex items-center gap-4">
+                        <div class="w-12 h-12 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-xl"><i class="fa-regular fa-calendar-check"></i></div>
+                        <div>
+                            <div class="text-xs text-slate-500">Куплено билетов</div>
+                            <div class="text-2xl font-bold text-slate-800" id="statTickets">0</div>
+                        </div>
+                    </div>
+                    <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-100 flex items-center gap-4">
+                        <div class="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-xl"><i class="fa-solid fa-users"></i></div>
+                        <div>
+                            <div class="text-xs text-slate-500">Всего клиентов</div>
+                            <div class="text-2xl font-bold text-slate-800" id="statClients">0</div>
+                        </div>
+                    </div>
+                    <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-100 flex items-center gap-4">
+                        <div class="w-12 h-12 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-xl"><i class="fa-solid fa-bus"></i></div>
+                        <div>
+                            <div class="text-xs text-slate-500">Автобусов на маршрутах</div>
+                            <div class="text-2xl font-bold text-slate-800" id="statBuses">0</div>
+                        </div>
+                    </div>
+                    <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-100 flex items-center gap-4">
+                        <div class="w-12 h-12 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center text-xl"><i class="fa-solid fa-ruble-sign"></i></div>
+                        <div>
+                            <div class="text-xs text-slate-500">Выручка со всех маршрутов</div>
+                            <div class="text-2xl font-bold text-slate-800" id="statRevenue">0 ₽</div>
+                        </div>
+                    </div>
+                    <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-100 flex items-center gap-4">
+                        <div class="w-12 h-12 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center text-xl"><i class="fa-solid fa-cash-register"></i></div>
+                        <div>
+                            <div class="text-xs text-slate-500">Комиссия в кассу вокзала</div>
+                            <div class="text-2xl font-bold text-slate-800" id="statCommission">0 ₽</div>
+                            <div class="text-[10px] text-slate-400">ставка: <span id="statCommissionRate">10</span>%</div>
+                        </div>
+                    </div>
+                    <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-100 flex items-center gap-4">
+                        <div class="w-12 h-12 rounded-xl bg-red-50 text-red-600 flex items-center justify-center text-xl"><i class="fa-solid fa-rotate-left"></i></div>
+                        <div>
+                            <div class="text-xs text-slate-500">Возвраты пассажирам</div>
+                            <div class="text-2xl font-bold text-slate-800" id="statRefunds">0 ₽</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-xl shadow-sm border border-slate-100 overflow-hidden">
+                    <div class="p-4 border-b flex flex-wrap items-center justify-between gap-4">
+                        <div class="relative w-full sm:w-80">
+                            <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-slate-400 text-sm"></i>
+                            <input type="text" id="searchInput" oninput="renderTable()" placeholder="Поиск..." class="w-full pl-9 pr-3 py-2 border rounded-lg text-sm focus:outline-blue-500">
+                        </div>
+                        <div class="text-xs text-slate-500 hidden sm:block">Продажи идут до выкупа 85–99% мест.</div>
+                    </div>
+
+                    <div class="overflow-x-auto desktop-table-wrap">
+                        <table class="w-full text-sm text-left">
+                            <thead class="bg-slate-50 text-slate-500 text-xs uppercase">
+                                <tr>
+                                    <th class="px-4 py-3">№</th>
+                                    <th class="px-4 py-3">Отправление</th>
+                                    <th class="px-4 py-3">Маршрут</th>
+                                    <th class="px-4 py-3">Перевозчик</th>
+                                    <th class="px-4 py-3">Клиент</th>
+                                    <th class="px-4 py-3">Цена</th>
+                                    <th class="px-4 py-3">Продано</th>
+                                    <th class="px-4 py-3">Авт.</th>
+                                    <th class="px-4 py-3">Выручка</th>
+                                    <th class="px-4 py-3">Комиссия</th>
+                                    <th class="px-4 py-3">Статус</th>
+                                    <th class="px-4 py-3 text-right">Действия</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tableBody" class="divide-y divide-slate-100"></tbody>
+                        </table>
+                    </div>
+
+                    <div id="mobileCards" class="mobile-cards p-3"></div>
+                </div>
+
+                <div class="bg-white rounded-xl shadow-sm border border-slate-100 p-5 mt-6">
+                    <h3 class="font-bold text-slate-800 mb-3"><i class="fa-solid fa-chart-pie mr-2 text-blue-600"></i>Выручка и комиссия по маршрутам</h3>
+                    <div id="revenueByDirections" class="space-y-2 text-sm"></div>
+                </div>
+
+                <div class="bg-white rounded-xl shadow-sm border border-slate-100 p-5 mt-6">
+                    <h3 class="font-bold text-slate-800 mb-3"><i class="fa-solid fa-rotate-left mr-2 text-red-600"></i>Возвраты пассажирам (при отмене рейсов)</h3>
+                    <div id="refundsList" class="space-y-2 text-sm"></div>
+                </div>
+
+                <div id="reviewsBlock" class="bg-white rounded-xl shadow-sm border border-slate-100 p-5 mt-6">
+                    <div class="flex justify-between items-center mb-3">
+                        <h3 class="font-bold text-slate-800"><i class="fa-regular fa-comments mr-2 text-blue-600"></i>Отзывы и жалобы пассажиров (время МСК)</h3>
+                        <button onclick="clearReviews()" class="text-xs px-3 py-1.5 border border-red-300 text-red-700 rounded-lg hover:bg-red-50"><i class="fa-solid fa-broom mr-1"></i>Очистить отзывы</button>
+                    </div>
+                    <div id="reviewsList" class="space-y-3 max-h-60 overflow-y-auto text-sm"></div>
+                </div>
+            </div>
+
+            <!-- ВКЛАДКА: МАРШРУТЫ -->
+            <div id="tab-directions" class="hidden">
+                <div class="flex flex-wrap items-center justify-between gap-4 mb-4">
+                    <div>
+                        <h1 class="text-xl sm:text-2xl font-bold text-slate-800">Маршруты</h1>
+                        <p class="text-sm text-slate-500">Справочник направлений, выручка и комиссия кассы</p>
+                    </div>
+                    <button onclick="openAddDirectionModal()" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium shadow-sm"><i class="fa-solid fa-plus mr-1"></i> Добавить маршрут</button>
+                </div>
+                <div id="directionsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+            </div>
+
+            <!-- ВКЛАДКА: ПЕРЕВОЗЧИКИ -->
+            <div id="tab-carriers" class="hidden">
+                <div class="flex flex-wrap items-center justify-between gap-4 mb-4">
+                    <div>
+                        <h1 class="text-xl sm:text-2xl font-bold text-slate-800">Перевозчики</h1>
+                        <p class="text-sm text-slate-500">Рейтинг по отзывам и жалобам, выручка по месяцам</p>
+                    </div>
+                    <button onclick="openAddCarrierModal()" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium shadow-sm"><i class="fa-solid fa-plus mr-1"></i> Добавить перевозчика</button>
+                </div>
+                <div id="carriersTotal" class="mb-4 text-sm text-slate-600"></div>
+                <div id="carriersGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+            </div>
+
+            <!-- ВКЛАДКА: ПОЛЬЗОВАТЕЛИ -->
+            <div id="tab-users" class="hidden">
+                <div class="mb-4">
+                    <h1 class="text-xl sm:text-2xl font-bold text-slate-800">Пользователи</h1>
+                    <p class="text-sm text-slate-500">Зарегистрированные пользователи, блокировка и редактирование</p>
+                </div>
+                <div class="bg-white rounded-xl shadow-sm border border-slate-100 overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-sm text-left">
+                            <thead class="bg-slate-50 text-slate-500 text-xs uppercase">
+                                <tr>
+                                    <th class="px-4 py-3">Логин</th>
+                                    <th class="px-4 py-3">Имя</th>
+                                    <th class="px-4 py-3">Роль</th>
+                                    <th class="px-4 py-3">Статус</th>
+                                    <th class="px-4 py-3 text-right">Действия</th>
+                                </tr>
+                            </thead>
+                            <tbody id="usersTableBody" class="divide-y divide-slate-100"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ВКЛАДКА: НАСТРОЙКИ (АДМИН) -->
+            <div id="tab-admin" class="hidden">
+                <div class="mb-4">
+                    <h1 class="text-xl sm:text-2xl font-bold text-slate-800">Настройки (админ)</h1>
+                    <p class="text-sm text-slate-500">Комиссия, цены по умолчанию, вместимость, выкуп, ИИ</p>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-100">
+                        <h3 class="font-semibold text-slate-800 mb-3"><i class="fa-solid fa-percent mr-2 text-rose-600"></i>Комиссия кассы</h3>
+                        <div class="flex gap-2">
+                            <input type="number" id="adminCommission" min="0" max="50" step="0.5" class="w-full border rounded-lg px-3 py-2 text-sm">
+                            <button onclick="saveAdminCommission()" class="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm">Сохранить</button>
+                        </div>
+                    </div>
+                    <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-100">
+                        <h3 class="font-semibold text-slate-800 mb-3"><i class="fa-solid fa-ruble-sign mr-2 text-amber-600"></i>Цена билета по умолчанию</h3>
+                        <div class="flex gap-2">
+                            <input type="number" id="adminDefaultPrice" min="50" class="w-full border rounded-lg px-3 py-2 text-sm">
+                            <button onclick="saveAdminDefaultPrice()" class="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm">Сохранить</button>
+                        </div>
+                    </div>
+                    <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-100">
+                        <h3 class="font-semibold text-slate-800 mb-3"><i class="fa-solid fa-bus mr-2 text-indigo-600"></i>Мест в автобусе по умолчанию</h3>
+                        <div class="flex gap-2">
+                            <input type="number" id="adminDefaultCapacity" min="10" class="w-full border rounded-lg px-3 py-2 text-sm">
+                            <button onclick="saveAdminDefaultCapacity()" class="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm">Сохранить</button>
+                        </div>
+                    </div>
+                    <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-100">
+                        <h3 class="font-semibold text-slate-800 mb-3"><i class="fa-solid fa-chart-line mr-2 text-emerald-600"></i>Целевой выкуп, % (85–99)</h3>
+                        <div class="flex gap-2">
+                            <input type="number" id="adminTargetRatio" min="85" max="99" class="w-full border rounded-lg px-3 py-2 text-sm">
+                            <button onclick="saveAdminTargetRatio()" class="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm">Сохранить</button>
+                        </div>
+                    </div>
+                    <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-100">
+                        <h3 class="font-semibold text-slate-800 mb-3"><i class="fa-regular fa-clock mr-2 text-blue-600"></i>Интервал ИИ-покупок, сек</h3>
+                        <div class="flex gap-2">
+                            <input type="number" id="adminAiInterval" min="1" max="60" class="w-full border rounded-lg px-3 py-2 text-sm">
+                            <button onclick="saveAdminAiInterval()" class="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm">Сохранить</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </main>
+
+        <footer class="bg-white border-t px-6 py-4 text-xs text-slate-500 flex flex-col sm:flex-row gap-2 justify-between mt-auto">
+            <div>© 2025 Автовокзал г. Серпов. Все права защищены.</div>
+            <div class="flex gap-4">
+                <a href="#" class="hover:underline">Политика конфиденциальности</a>
+                <a href="#" class="hover:underline">Поддержка</a>
+            </div>
+        </footer>
+    </div>
+
+    <!-- МОДАЛЬНОЕ ОКНО ДОБАВЛЕНИЯ РЕЙСА -->
+    <div id="addRouteModal" class="fixed inset-0 bg-slate-900/50 hidden items-center justify-center z-[80] p-4">
+        <div class="bg-white rounded-xl p-6 w-full max-w-md shadow-xl max-h-[90vh] overflow-y-auto">
+            <h3 class="font-bold text-lg mb-4">Добавить новый рейс</h3>
+            <form id="addRouteForm" class="space-y-3 text-sm">
+                <div>
+                    <label class="block text-slate-600 mb-1">Маршрут</label>
+                    <select id="newRouteDirection" onchange="onDirectionSelect()" class="w-full border rounded-lg px-3 py-2 mb-1"></select>
+                    <input type="text" id="newRouteName" placeholder="Или введите новый" class="w-full border rounded-lg px-3 py-2">
+                </div>
+                <div>
+                    <label class="block text-slate-600 mb-1">Перевозчик</label>
+                    <select id="newRouteCarrier" required class="w-full border rounded-lg px-3 py-2"></select>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-slate-600 mb-1">Дата</label>
+                        <input type="date" id="newRouteDate" required class="w-full border rounded-lg px-3 py-2">
+                    </div>
+                    <div>
+                        <label class="block text-slate-600 mb-1">Время</label>
+                        <input type="time" id="newRouteTime" required class="w-full border rounded-lg px-3 py-2">
+                    </div>
+                </div>
+                <button type="button" onclick="setRouteNowMSK()" class="text-xs text-blue-600 hover:underline"><i class="fa-regular fa-clock mr-1"></i>Указать текущие дату и время (МСК)</button>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-slate-600 mb-1">Автобусов</label>
+                        <input type="number" id="newRouteBuses" required min="1" value="2" class="w-full border rounded-lg px-3 py-2">
+                    </div>
+                    <div>
+                        <label class="block text-slate-600 mb-1">Мест в авт.</label>
+                        <input type="number" id="newRouteCapacity" required min="10" class="w-full border rounded-lg px-3 py-2">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-slate-600 mb-1">Цена билета (₽)</label>
+                    <input type="number" id="newRoutePrice" required min="100" class="w-full border rounded-lg px-3 py-2">
+                </div>
+                <div class="flex justify-end gap-2 pt-3">
+                    <button type="button" onclick="closeAddRouteModal()" class="px-4 py-2 border rounded-lg">Отмена</button>
+                    <button type="submit" class="px-4 py-2 bg-blue-600 text-white rounded-lg">Создать</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- МОДАЛЬНОЕ ОКНО ДОБАВЛЕНИЯ МАРШРУТА -->
+    <div id="addDirectionModal" class="fixed inset-0 bg-slate-900/50 hidden items-center justify-center z-[80] p-4">
+        <div class="bg-white rounded-xl p-6 w-full max-w-md shadow-xl max-h-[90vh] overflow-y-auto">
+            <h3 class="font-bold text-lg mb-4">Добавить маршрут</h3>
+            <form id="addDirectionForm" class="space-y-3 text-sm">
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-slate-600 mb-1">Номер маршрута</label>
+                        <input type="text" id="newDirNumber" placeholder="№ 101" class="w-full border rounded-lg px-3 py-2">
+                    </div>
+                    <div>
+                        <label class="block text-slate-600 mb-1">Название</label>
+                        <input type="text" id="newDirName" required placeholder="Серпов → Москва" class="w-full border rounded-lg px-3 py-2">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-slate-600 mb-1">Перевозчик по умолчанию</label>
+                    <select id="newDirCarrier" required class="w-full border rounded-lg px-3 py-2"></select>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-slate-600 mb-1">Автобусов</label>
+                        <input type="number" id="newDirBuses" required min="1" value="2" class="w-full border rounded-lg px-3 py-2">
+                    </div>
+                    <div>
+                        <label class="block text-slate-600 mb-1">Цена (₽)</label>
+                        <input type="number" id="newDirPrice" required min="100" class="w-full border rounded-lg px-3 py-2">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-slate-600 mb-1">Инфо</label>
+                    <input type="text" id="newDirInfo" placeholder="450 км / 6 ч" class="w-full border rounded-lg px-3 py-2">
+                </div>
+                <div class="flex justify-end gap-2 pt-3">
+                    <button type="button" onclick="closeAddDirectionModal()" class="px-4 py-2 border rounded-lg">Отмена</button>
+                    <button type="submit" class="px-4 py-2 bg-blue-600 text-white rounded-lg">Добавить</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- МОДАЛЬНОЕ ОКНО ДОБАВЛЕНИЯ ПЕРЕВОЗЧИКА -->
+    <div id="addCarrierModal" class="fixed inset-0 bg-slate-900/50 hidden items-center justify-center z-[80] p-4">
+        <div class="bg-white rounded-xl p-6 w-full max-w-sm shadow-xl">
+            <h3 class="font-bold text-lg mb-4">Добавить перевозчика</h3>
+            <form id="addCarrierForm" class="space-y-3 text-sm">
+                <div>
+                    <label class="block text-slate-600 mb-1">Название</label>
+                    <input type="text" id="newCarrierName" required placeholder="ООО «АвтоТранс»" class="w-full border rounded-lg px-3 py-2">
+                </div>
+                <div>
+                    <label class="block text-slate-600 mb-1">Телефон</label>
+                    <input type="text" id="newCarrierPhone" placeholder="+7 (900) 000-00-00" class="w-full border rounded-lg px-3 py-2">
+                </div>
+                <div class="flex justify-end gap-2 pt-3">
+                    <button type="button" onclick="closeAddCarrierModal()" class="px-4 py-2 border rounded-lg">Отмена</button>
+                    <button type="submit" class="px-4 py-2 bg-blue-600 text-white rounded-lg">Добавить</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- МОДАЛЬНОЕ ОКНО ИЗМЕНЕНИЯ ЦЕНЫ -->
+    <div id="priceModal" class="fixed inset-0 bg-slate-900/50 hidden items-center justify-center z-[80] p-4">
+        <div class="bg-white rounded-xl p-6 w-full max-w-sm shadow-xl">
+            <h3 class="font-bold text-lg mb-4">Изменить цену билета</h3>
+            <input type="hidden" id="priceRouteId">
+            <label class="block text-sm text-slate-600 mb-1">Новая цена (₽)</label>
+            <input type="number" id="priceInput" min="50" required class="w-full border rounded-lg px-3 py-2 mb-4">
+            <div class="flex justify-end gap-2">
+                <button onclick="closePriceModal()" class="px-4 py-2 border rounded-lg text-sm">Отмена</button>
+                <button onclick="savePrice()" class="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm">Сохранить</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- МОДАЛЬНОЕ ОКНО ИЗМЕНЕНИЯ ДАТЫ/ВРЕМЕНИ РЕЙСА -->
+    <div id="datetimeModal" class="fixed inset-0 bg-slate-900/50 hidden items-center justify-center z-[80] p-4">
+        <div class="bg-white rounded-xl p-6 w-full max-w-sm shadow-xl">
+            <h3 class="font-bold text-lg mb-4">Изменить дату и время рейса</h3>
+            <input type="hidden" id="dtRouteId">
+            <label class="block text-sm text-slate-600 mb-1">Дата</label>
+            <input type="date" id="dtDate" required class="w-full border rounded-lg px-3 py-2 mb-3">
+            <label class="block text-sm text-slate-600 mb-1">Время</label>
+            <input type="time" id="dtTime" required class="w-full border rounded-lg px-3 py-2 mb-2">
+            <button type="button" onclick="setDtNowMSK()" class="text-xs text-blue-600 hover:underline mb-3"><i class="fa-regular fa-clock mr-1"></i>Сейчас (МСК)</button>
+            <div class="flex justify-end gap-2">
+                <button onclick="closeDatetimeModal()" class="px-4 py-2 border rounded-lg text-sm">Отмена</button>
+                <button onclick="saveDatetime()" class="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm">Сохранить</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- МОДАЛЬНОЕ ОКНО СМЕНЫ ПЕРЕВОЗЧИКА НА МАРШРУТЕ -->
+    <div id="changeCarrierModal" class="fixed inset-0 bg-slate-900/50 hidden items-center justify-center z-[80] p-4">
+        <div class="bg-white rounded-xl p-6 w-full max-w-sm shadow-xl">
+            <h3 class="font-bold text-lg mb-4">Сменить перевозчика на маршруте</h3>
+            <input type="hidden" id="changeCarrierDirId">
+            <label class="block text-sm text-slate-600 mb-1">Новый перевозчик</label>
+            <select id="changeCarrierSelect" class="w-full border rounded-lg px-3 py-2 mb-4"></select>
+            <div class="flex justify-end gap-2">
+                <button onclick="closeChangeCarrierModal()" class="px-4 py-2 border rounded-lg text-sm">Отмена</button>
+                <button onclick="saveChangeCarrier()" class="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm">Сохранить</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- МОДАЛЬНОЕ ОКНО ПРОФИЛЯ -->
+    <div id="profileModal" class="fixed inset-0 bg-slate-900/50 hidden items-center justify-center z-[80] p-4">
+        <div class="bg-white rounded-xl p-6 w-full max-w-sm shadow-xl">
+            <h3 class="font-bold text-lg mb-4">Профиль</h3>
+            <form id="profileForm" class="space-y-3 text-sm">
+                <div>
+                    <label class="block text-slate-600 mb-1">Логин</label>
+                    <input type="text" id="profileLogin" required class="w-full border rounded-lg px-3 py-2">
+                </div>
+                <div>
+                    <label class="block text-slate-600 mb-1">Имя</label>
+                    <input type="text" id="profileName" class="w-full border rounded-lg px-3 py-2">
+                </div>
+                <div>
+                    <label class="block text-slate-600 mb-1">Новый пароль (необязательно)</label>
+                    <input type="password" id="profilePassword" class="w-full border rounded-lg px-3 py-2">
+                </div>
+                <div class="flex justify-end gap-2 pt-3">
+                    <button type="button" onclick="closeProfileModal()" class="px-4 py-2 border rounded-lg">Отмена</button>
+                    <button type="submit" class="px-4 py-2 bg-blue-600 text-white rounded-lg">Сохранить</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- МОДАЛЬНОЕ ОКНО РЕДАКТИРОВАНИЯ ПОЛЬЗОВАТЕЛЯ -->
+    <div id="editUserModal" class="fixed inset-0 bg-slate-900/50 hidden items-center justify-center z-[80] p-4">
+        <div class="bg-white rounded-xl p-6 w-full max-w-sm shadow-xl">
+            <h3 class="font-bold text-lg mb-4">Редактировать пользователя</h3>
+            <input type="hidden" id="editUserIndex">
+            <label class="block text-sm text-slate-600 mb-1">Логин</label>
+            <input type="text" id="editUserLogin" class="w-full border rounded-lg px-3 py-2 mb-3">
+            <label class="block text-sm text-slate-600 mb-1">Имя</label>
+            <input type="text" id="editUserName" class="w-full border rounded-lg px-3 py-2 mb-3">
+            <div class="flex justify-end gap-2">
+                <button onclick="closeEditUserModal()" class="px-4 py-2 border rounded-lg text-sm">Отмена</button>
+                <button onclick="saveEditUser()" class="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm">Сохранить</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const defaultState = {
+            commissionRate: 10,
+            defaultPrice: 1500,
+            defaultCapacity: 40,
+            defaultTargetRatio: 0.92,
+            aiIntervalSec: 2.5,
+            carriers: [
+                { id: "c1", name: "ООО «СерповАвтоТранс»", phone: "+7 (900) 111-22-33", rating: 4.8, good: 12, bad: 0 },
+                { id: "c2", name: "ИП Кузнецов А.В.", phone: "+7 (900) 222-33-44", rating: 4.2, good: 5, bad: 1 },
+                { id: "c3", name: "АО «МежгородЭкспресс»", phone: "+7 (900) 333-44-55", rating: 4.6, good: 8, bad: 0 }
+            ],
+            directions: [
+                { id: "d1", number: "№ 101", name: "Серпов → Москва", carrierId: "c1", buses: 3, price: 1500, info: "450 км / 6 ч" },
+                { id: "d2", number: "№ 102", name: "Серпов → Казань", carrierId: "c3", buses: 2, price: 1500, info: "380 км / 5 ч" },
+                { id: "d3", number: "№ 103", name: "Серпов → Нижний Новгород", carrierId: "c2", buses: 4, price: 1000, info: "320 км / 4.5 ч" },
+                { id: "d4", number: "№ 104", name: "Серпов → Воронеж", carrierId: "c1", buses: 2, price: 1500, info: "410 км / 5.5 ч" },
+                { id: "d5", number: "№ 105", name: "Серпов → Уфа", carrierId: "c3", buses: 1, price: 2800, info: "750 км / 10 ч" }
+            ],
+            routes: [
+                { id: 10248, departure: "15.12.2026 14:30", directionId: "d1", route: "Серпов → Москва", carrierId: "c1", client: "Иванов Сергей", tickets: 34, buses: 3, capacity: 40, price: 1500, status: "Подтверждено", paid: true, targetRatio: 0.92 },
+                { id: 10247, departure: "15.12.2026 13:10", directionId: "d2", route: "Серпов → Казань", carrierId: "c3", client: "Петрова Анна", tickets: 18, buses: 2, capacity: 40, price: 1500, status: "В пути", paid: true, targetRatio: 0.88 },
+                { id: 10246, departure: "10.01.2027 12:45", directionId: "d3", route: "Серпов → Нижний Новгород", carrierId: "c2", client: "Смирнов Алексей", tickets: 55, buses: 4, capacity: 40, price: 1000, status: "Подтверждено", paid: true, targetRatio: 0.95 },
+                { id: 10245, departure: "05.02.2027 11:20", directionId: "d4", route: "Серпов → Воронеж", carrierId: "c1", client: "Кузнецова Мария", tickets: 20, buses: 2, capacity: 40, price: 1500, status: "Подтверждено", paid: true, targetRatio: 0.86 },
+                { id: 10244, departure: "20.02.2027 17:30", directionId: "d5", route: "Серпов → Уфа", carrierId: "c3", client: "Волков Дмитрий", tickets: 12, buses: 1, capacity: 40, price: 2800, status: "Подтверждено", paid: true, targetRatio: 0.90 }
+            ],
+            reviews: [
+                { type: "good", carrierId: "c1", author: "Елена В.", text: "Отличный рейс из Серпова! Автобус чистый, выехали вовремя.", date: "14.12.2026 19:10" },
+                { type: "good", carrierId: "c3", author: "Михаил К.", text: "Спасибо водителю, довезли быстро и комфортно.", date: "14.12.2026 18:45" }
+            ],
+            refunds: [
+                { routeId: 10240, route: "Серпов → Тверь", client: "Антонов П.", amount: 3000, date: "10.12.2026 12:00" }
+            ],
+            totalTickets: 3248,
+            simMinutes: 8 * 60,
+            users: []
+        };
+
+        let state = JSON.parse(localStorage.getItem('serpov_bus_state_v11')) || defaultState;
+        if (!state.users) state.users = [];
+        if (!state.carriers) state.carriers = defaultState.carriers;
+        if (!state.directions) state.directions = defaultState.directions;
+        if (!state.refunds) state.refunds = [];
+        if (state.commissionRate === undefined) state.commissionRate = 10;
+        if (state.defaultPrice === undefined) state.defaultPrice = 1500;
+        if (state.defaultCapacity === undefined) state.defaultCapacity = 40;
+        if (state.defaultTargetRatio === undefined) state.defaultTargetRatio = 0.92;
+        if (state.aiIntervalSec === undefined) state.aiIntervalSec = 2.5;
+
+        state.directions.forEach(d => { if (!d.number) d.number = ""; });
+        state.routes.forEach(r => {
+            if (!r.capacity) r.capacity = state.defaultCapacity;
+            if (!r.targetRatio) r.targetRatio = 0.85 + Math.random() * 0.14;
+            if (!r.departure) r.departure = r.datetime || "15.12.2026 12:00";
+            if (!r.carrierId) r.carrierId = state.carriers[0]?.id || null;
+            if (!r.directionId) {
+                const d = state.directions.find(x => x.name === r.route);
+                r.directionId = d ? d.id : state.directions[0]?.id || null;
+            }
+            delete r.datetime;
+        });
+
+        const names = ["Соколов Иван", "Морозов Павел", "Новикова Ольга", "Лебедев Артем", "Козлова Дарья", "Виноградов Максим", "Егорова Светлана", "Федоров Илья"];
+
+        let currentUser = null;
+        let aiTimer = null;
+
+        // ---------- МСК ВРЕМЯ ----------
+        function mskNowString() {
+            const now = new Date();
+            return new Intl.DateTimeFormat('ru-RU', {
+                timeZone: 'Europe/Moscow',
+                day: '2-digit', month: '2-digit', year: 'numeric',
+                hour: '2-digit', minute: '2-digit'
+            }).format(now).replace(',', '');
+        }
+        function mskTimeOnly() {
+            const now = new Date();
+            return new Intl.DateTimeFormat('ru-RU', {
+                timeZone: 'Europe/Moscow',
+                hour: '2-digit', minute: '2-digit', second: '2-digit'
+            }).format(now);
+        }
+        function mskNowDateInputs() {
+            const now = new Date();
+            const parts = new Intl.DateTimeFormat('ru-RU', {
+                timeZone: 'Europe/Moscow',
+                year: 'numeric', month: '2-digit', day: '2-digit',
+                hour: '2-digit', minute: '2-digit'
+            }).formatToParts(now);
+            const get = t => parts.find(p => p.type === t)?.value || '';
+            return {
+                date: `${get('year')}-${get('month')}-${get('day')}`,
+                time: `${get('hour')}:${get('minute')}`
+            };
+        }
+        setInterval(() => {
+            const el = document.getElementById('mskTime');
+            if (el) el.innerText = mskTimeOnly();
+        }, 1000);
+
+        function saveState() {
+            localStorage.setItem('serpov_bus_state_v11', JSON.stringify(state));
+            renderAll();
+        }
+
+        // ---------- ВЫБОР ЭКРАНА ПРИ ВХОДЕ ----------
+        let pendingScreenMode = localStorage.getItem('serpov_screen_mode') || 'desktop';
+        function setAuthScreen(mode) {
+            pendingScreenMode = mode;
+            document.getElementById('authScreenDesktop').className = "flex-1 py-1.5 rounded-md text-sm font-medium " + (mode === 'desktop' ? "bg-white shadow text-slate-800" : "text-slate-500");
+            document.getElementById('authScreenMobile').className = "flex-1 py-1.5 rounded-md text-sm font-medium " + (mode === 'mobile' ? "bg-white shadow text-slate-800" : "text-slate-500");
+        }
+
+        // ---------- АВТОРИЗАЦИЯ ----------
+        function setAuthMode(mode) {
+            const loginForm = document.getElementById('loginForm');
+            const regForm = document.getElementById('registerForm');
+            const tabLogin = document.getElementById('authTabLogin');
+            const tabReg = document.getElementById('authTabRegister');
+            if (mode === 'login') {
+                loginForm.classList.remove('hidden');
+                regForm.classList.add('hidden');
+                tabLogin.className = "flex-1 py-2 rounded-md text-sm font-medium bg-white shadow text-slate-800";
+                tabReg.className = "flex-1 py-2 rounded-md text-sm font-medium text-slate-500";
+            } else {
+                loginForm.classList.add('hidden');
+                regForm.classList.remove('hidden');
+                tabReg.className = "flex-1 py-2 rounded-md text-sm font-medium bg-white shadow text-slate-800";
+                tabLogin.className = "flex-1 py-2 rounded-md text-sm font-medium text-slate-500";
+            }
+        }
+
+        document.getElementById('loginForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const u = document.getElementById('loginUsername').value.trim();
+            const p = document.getElementById('loginPassword').value;
+            if (u === 'admin' && p === '1234') {
+                currentUser = { username: 'admin', name: 'И. Петров', isOwner: true };
+                enterApp();
+                return;
+            }
+            const found = state.users.find(x => x.username === u && x.password === p);
+            if (!found) { alert('Неверный логин или пароль!'); return; }
+            if (found.blocked) { alert('Ваш аккаунт заблокирован владельцем.'); return; }
+            currentUser = { username: found.username, name: found.name || found.username, isOwner: false };
+            enterApp();
+        });
+
+        document.getElementById('registerForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const u = document.getElementById('regUsername').value.trim();
+            const p = document.getElementById('regPassword').value;
+            const n = document.getElementById('regName').value.trim();
+            if (!u || !p) return;
+            if (u === 'admin' || state.users.some(x => x.username === u)) {
+                alert('Пользователь с таким логином уже существует!');
+                return;
+            }
+            state.users.push({ username: u, password: p, name: n, blocked: false, role: 'user' });
+            saveState();
+            alert('Регистрация успешна! Теперь войдите.');
+            setAuthMode('login');
+            document.getElementById('loginUsername').value = u;
+            document.getElementById('loginPassword').value = p;
+        });
+
+        function enterApp() {
+            document.getElementById('authModal').classList.add('hidden');
+            localStorage.setItem('serpov_screen_mode', pendingScreenMode);
+            applyScreenMode();
+            updateUserUI();
+            document.getElementById('nav-users').classList.toggle('hidden', !currentUser.isOwner);
+            document.getElementById('nav-admin').classList.toggle('hidden', !currentUser.isOwner);
+            startAISimulation();
+        }
+
+        function updateUserUI() {
+            if (!currentUser) return;
+            document.getElementById('userLabel').innerText = currentUser.isOwner ? `Владелец (${currentUser.name})` : currentUser.name;
+            const initials = currentUser.name.split(' ').map(w => w[0]).join('').slice(0,2).toUpperCase();
+            document.getElementById('userAvatar').innerText = initials || "U";
+        }
+
+        function logout() { location.reload(); }
+
+        // ---------- НАСТРОЙКИ ЭКРАНА ----------
+        function toggleSettingsMenu() { document.getElementById('settingsMenu').classList.toggle('hidden'); }
+        document.addEventListener('click', (e) => {
+            const menu = document.getElementById('settingsMenu');
+            if (!menu.contains(e.target) && !e.target.closest('button[onclick="toggleSettingsMenu()"]')) {
+                menu.classList.add('hidden');
+            }
+        });
+
+        function setScreenMode(mode) {
+            localStorage.setItem('serpov_screen_mode', mode);
+            applyScreenMode();
+            document.getElementById('settingsMenu').classList.add('hidden');
+        }
+
+        function applyScreenMode() {
+            const mode = localStorage.getItem('serpov_screen_mode') || 'desktop';
+            const body = document.body;
+            const burger = document.getElementById('burgerBtn');
+            if (mode === 'mobile') {
+                body.classList.add('mobile-mode');
+                burger.style.display = 'inline-block';
+            } else {
+                body.classList.remove('mobile-mode');
+                burger.style.display = 'none';
+                closeMobileSidebar();
+            }
+            document.getElementById('modeDesktopBtn').classList.toggle('bg-blue-50', mode === 'desktop');
+            document.getElementById('modeMobileBtn').classList.toggle('bg-blue-50', mode === 'mobile');
+        }
+
+        function toggleMobileSidebar() {
+            const sb = document.getElementById('sidebar');
+            const bd = document.getElementById('sidebarBackdrop');
+            sb.classList.toggle('open');
+            if (sb.classList.contains('open')) bd.classList.add('active');
+            else bd.classList.remove('active');
+        }
+        function closeMobileSidebar() {
+            document.getElementById('sidebar').classList.remove('open');
+            document.getElementById('sidebarBackdrop').classList.remove('active');
+        }
+
+        // ---------- ВКЛАДКИ ----------
+        function switchTab(tab) {
+            ['routes', 'directions', 'carriers', 'users', 'admin'].forEach(t => {
+                const el = document.getElementById('tab-' + t);
+                const nav = document.getElementById('nav-' + t);
+                if (el) el.classList.add('hidden');
+                if (nav) nav.classList.remove('active');
+            });
+            document.getElementById('tab-' + tab).classList.remove('hidden');
+            const navEl = document.getElementById('nav-' + tab);
+            if (navEl) navEl.classList.add('active');
+            closeMobileSidebar();
+            if (tab === 'users') renderUsers();
+            if (tab === 'admin') fillAdminSettings();
+        }
+
+        function getCarrierName(id) {
+            const c = state.carriers.find(x => x.id === id);
+            return c ? c.name : "Не указан";
+        }
+        function getDirectionLabel(directionId) {
+            const d = state.directions.find(x => x.id === directionId);
+            if (!d) return "";
+            return (d.number ? d.number + " " : "") + d.name;
+        }
+
+        function routeRevenue(r) {
+            if (r.status === 'Отменен') return 0;
+            return Number(r.price) * Number(r.tickets);
+        }
+        function routeCommission(r) {
+            return Math.round(routeRevenue(r) * (state.commissionRate / 100));
+        }
+
+        // Парсинг даты "ДД.ММ.ГГГГ ЧЧ:ММ" -> {monthKey, monthLabel}
+        const MONTHS_RU = ["Январь","Февраль","Март","Апрель","Май","Июнь","Июль","Август","Сентябрь","Октябрь","Ноябрь","Декабрь"];
+        function parseDepartureMonth(dep) {
+            if (!dep) return { key: "0000-00", label: "Неизвестно" };
+            const m = dep.match(/^(\d{2})\.(\d{2})\.(\d{4})/);
+            if (!m) return { key: "0000-00", label: "Неизвестно" };
+            const mm = Number(m[2]), yyyy = Number(m[3]);
+            return { key: `${yyyy}-${String(mm).padStart(2,'0')}`, label: `${MONTHS_RU[mm-1]} ${yyyy}` };
+        }
+
+        // ---------- ОТРИСОВКА ----------
+        function renderAll() {
+            const totalBuses = state.routes.reduce((sum, r) => sum + Number(r.buses), 0);
+            const totalRevenue = state.routes.reduce((sum, r) => sum + routeRevenue(r), 0);
+            const totalCommission = state.routes.reduce((sum, r) => sum + routeCommission(r), 0);
+            const totalRefunds = state.refunds.reduce((sum, r) => sum + Number(r.amount || 0), 0);
+
+            document.getElementById('statTickets').innerText = state.totalTickets.toLocaleString('ru-RU');
+            document.getElementById('statClients').innerText = Math.max(1000, state.totalTickets - 1000).toLocaleString('ru-RU');
+            document.getElementById('statBuses').innerText = totalBuses;
+            document.getElementById('statRevenue').innerText = totalRevenue.toLocaleString('ru-RU') + ' ₽';
+            document.getElementById('statCommission').innerText = totalCommission.toLocaleString('ru-RU') + ' ₽';
+            document.getElementById('statCommissionRate').innerText = state.commissionRate;
+            document.getElementById('statRefunds').innerText = totalRefunds.toLocaleString('ru-RU') + ' ₽';
+
+            renderTable();
+            renderMobileCards();
+            renderRevenueByDirections();
+            renderRefunds();
+            renderReviews();
+            renderCarriers();
+            renderDirections();
+            renderUsers();
+        }
+
+        function routeStatusClass(status) {
+            if (status === "В пути") return "badge-progress";
+            if (status === "Ожидает оплаты") return "badge-wait";
+            if (status === "Отменен") return "badge-cancelled";
+            if (status === "Завершен") return "badge-done";
+            return "badge-confirmed";
+        }
+
+        function getFilteredRoutes() {
+            const query = (document.getElementById('searchInput')?.value || '').toLowerCase();
+            return state.routes.filter(r => {
+                const cName = getCarrierName(r.carrierId).toLowerCase();
+                const dLabel = getDirectionLabel(r.directionId).toLowerCase();
+                return r.route.toLowerCase().includes(query) ||
+                       r.client.toLowerCase().includes(query) ||
+                       String(r.id).includes(query) ||
+                       cName.includes(query) ||
+                       dLabel.includes(query);
+            });
+        }
+
+        function renderTable() {
+            const tbody = document.getElementById('tableBody');
+            const filtered = getFilteredRoutes();
+            tbody.innerHTML = filtered.map(r => {
+                const totalSeats = r.buses * r.capacity;
+                const pct = Math.min(100, Math.round((r.tickets / totalSeats) * 100));
+                const targetPct = Math.round(r.targetRatio * 100);
+                return `
+                <tr class="hover:bg-slate-50">
+                    <td class="px-4 py-3 font-mono text-slate-600">${r.id}</td>
+                    <td class="px-4 py-3 text-slate-600 whitespace-nowrap">${r.departure}</td>
+                    <td class="px-4 py-3 font-medium text-slate-800">${getDirectionLabel(r.directionId) || r.route}</td>
+                    <td class="px-4 py-3 text-xs text-slate-700">${getCarrierName(r.carrierId)}</td>
+                    <td class="px-4 py-3">${r.client}</td>
+                    <td class="px-4 py-3 font-semibold">${r.price.toLocaleString('ru-RU')} ₽</td>
+                    <td class="px-4 py-3">
+                        <div class="text-xs text-slate-600 mb-1">${r.tickets} / ${totalSeats} (${pct}%)</div>
+                        <div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div>
+                        <div class="text-[10px] text-slate-400 mt-1">цель: ${targetPct}%</div>
+                    </td>
+                    <td class="px-4 py-3"><i class="fa-solid fa-bus text-slate-400 mr-1"></i>${r.buses}</td>
+                    <td class="px-4 py-3 font-semibold">${routeRevenue(r).toLocaleString('ru-RU')} ₽</td>
+                    <td class="px-4 py-3 text-rose-600 font-medium">${routeCommission(r).toLocaleString('ru-RU')} ₽</td>
+                    <td class="px-4 py-3"><span class="px-2.5 py-1 rounded-full text-xs font-medium ${routeStatusClass(r.status)}">${r.status}</span></td>
+                    <td class="px-4 py-3 text-right space-x-1">
+                        <button onclick="openDatetimeModal(${r.id})" title="Изменить дату/время" class="text-blue-600 hover:bg-blue-50 p-1.5 rounded"><i class="fa-regular fa-clock"></i></button>
+                        <button onclick="openPriceModal(${r.id})" title="Изменить цену" class="text-amber-600 hover:bg-amber-50 p-1.5 rounded"><i class="fa-solid fa-ruble-sign"></i></button>
+                        <button onclick="completeRoute(${r.id})" title="Завершить" class="text-emerald-600 hover:bg-emerald-50 p-1.5 rounded"><i class="fa-solid fa-check"></i></button>
+                        <button onclick="cancelRoute(${r.id})" title="Отменить (с возвратом)" class="text-red-600 hover:bg-red-50 p-1.5 rounded"><i class="fa-solid fa-xmark"></i></button>
+                        <button onclick="deleteRoute(${r.id})" title="Удалить" class="text-slate-500 hover:bg-slate-100 p-1.5 rounded"><i class="fa-solid fa-trash"></i></button>
+                    </td>
+                </tr>`;
+            }).join('');
+        }
+
+        function renderMobileCards() {
+            const container = document.getElementById('mobileCards');
+            const filtered = getFilteredRoutes();
+            container.innerHTML = filtered.map(r => {
+                const totalSeats = r.buses * r.capacity;
+                const pct = Math.min(100, Math.round((r.tickets / totalSeats) * 100));
+                const targetPct = Math.round(r.targetRatio * 100);
+                return `
+                <div class="border border-slate-200 rounded-xl p-4 bg-white">
+                    <div class="flex justify-between items-start mb-2">
+                        <div>
+                            <div class="font-bold text-slate-800 text-sm">${getDirectionLabel(r.directionId) || r.route}</div>
+                            <div class="text-xs text-slate-500">${r.departure} • №${r.id}</div>
+                        </div>
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-medium ${routeStatusClass(r.status)}">${r.status}</span>
+                    </div>
+                    <div class="text-xs text-slate-500 mb-2"><i class="fa-solid fa-truck mr-1"></i>${getCarrierName(r.carrierId)}</div>
+                    <div class="grid grid-cols-2 gap-2 text-xs mb-2">
+                        <div><span class="text-slate-400">Клиент:</span> ${r.client}</div>
+                        <div><span class="text-slate-400">Цена:</span> <b>${r.price.toLocaleString('ru-RU')} ₽</b></div>
+                        <div><span class="text-slate-400">Автобусов:</span> ${r.buses}</div>
+                        <div><span class="text-slate-400">Выручка:</span> ${routeRevenue(r).toLocaleString('ru-RU')} ₽</div>
+                        <div><span class="text-slate-400">Комиссия:</span> <span class="text-rose-600">${routeCommission(r).toLocaleString('ru-RU')} ₽</span></div>
+                    </div>
+                    <div class="text-xs text-slate-600 mb-1">${r.tickets} / ${totalSeats} (${pct}%) • цель ${targetPct}%</div>
+                    <div class="progress-bar mb-3"><div class="progress-fill" style="width:${pct}%"></div></div>
+                    <div class="flex gap-2 justify-end flex-wrap">
+                        <button onclick="openDatetimeModal(${r.id})" class="text-xs px-2 py-1 border rounded-lg text-blue-700"><i class="fa-regular fa-clock mr-1"></i>Время</button>
+                        <button onclick="openPriceModal(${r.id})" class="text-xs px-2 py-1 border rounded-lg text-amber-700"><i class="fa-solid fa-ruble-sign mr-1"></i>Цена</button>
+                        <button onclick="completeRoute(${r.id})" class="text-xs px-2 py-1 border rounded-lg text-emerald-700"><i class="fa-solid fa-check mr-1"></i>Завершить</button>
+                        <button onclick="cancelRoute(${r.id})" class="text-xs px-2 py-1 border rounded-lg text-red-700"><i class="fa-solid fa-xmark mr-1"></i>Отмена</button>
+                        <button onclick="deleteRoute(${r.id})" class="text-xs px-2 py-1 border rounded-lg text-slate-600"><i class="fa-solid fa-trash mr-1"></i>Удалить</button>
+                    </div>
+                </div>`;
+            }).join('');
+        }
+
+        function renderRevenueByDirections() {
+            const container = document.getElementById('revenueByDirections');
+            const rows = state.directions.map(d => {
+                const routes = state.routes.filter(r => r.directionId === d.id);
+                const revenue = routes.reduce((s, r) => s + routeRevenue(r), 0);
+                const commission = Math.round(revenue * (state.commissionRate / 100));
+                const tickets = routes.reduce((s, r) => s + (r.status !== 'Отменен' ? Number(r.tickets) : 0), 0);
+                return { d, revenue, commission, tickets };
+            }).sort((a,b) => b.revenue - a.revenue);
+
+            const unassigned = state.routes.filter(r => !r.directionId || !state.directions.some(d => d.id === r.directionId));
+            if (unassigned.length) {
+                const rev = unassigned.reduce((s,r) => s + routeRevenue(r), 0);
+                rows.push({ d: { number: "", name: "Без маршрута" }, revenue: rev, commission: Math.round(rev * state.commissionRate / 100), tickets: unassigned.reduce((s,r)=>s+(r.status!=='Отменен'?r.tickets:0),0) });
+            }
+
+            container.innerHTML = rows.map(row => `
+                <div class="flex items-center justify-between p-3 rounded-lg bg-slate-50">
+                    <div>
+                        <div class="font-medium text-slate-800">${row.d.number ? row.d.number + ' ' : ''}${row.d.name}</div>
+                        <div class="text-xs text-slate-500">Билетов: ${row.tickets}</div>
+                    </div>
+                    <div class="text-right">
+                        <div class="font-bold text-slate-800">${row.revenue.toLocaleString('ru-RU')} ₽</div>
+                        <div class="text-xs text-rose-600">комиссия: ${row.commission.toLocaleString('ru-RU')} ₽</div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function renderRefunds() {
+            const container = document.getElementById('refundsList');
+            if (!state.refunds.length) {
+                container.innerHTML = '<div class="text-xs text-slate-400">Возвратов пока нет.</div>';
+                return;
+            }
+            container.innerHTML = state.refunds.slice(0, 20).map(r => `
+                <div class="flex justify-between items-center p-3 rounded-lg bg-red-50 border border-red-200">
+                    <div>
+                        <div class="text-xs font-medium text-slate-800">Рейс №${r.routeId}: ${r.route}</div>
+                        <div class="text-[11px] text-slate-500">${r.client} • ${r.date}</div>
+                    </div>
+                    <div class="text-sm font-bold text-red-600">-${Number(r.amount).toLocaleString('ru-RU')} ₽</div>
+                </div>
+            `).join('');
+        }
+
+        function renderDirections() {
+            const grid = document.getElementById('directionsGrid');
+            grid.innerHTML = state.directions.map(d => {
+                const routes = state.routes.filter(r => r.directionId === d.id);
+                const revenue = routes.reduce((s, r) => s + routeRevenue(r), 0);
+                const commission = Math.round(revenue * (state.commissionRate / 100));
+                return `
+                <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-100 relative">
+                    <div class="absolute top-3 right-3 flex gap-1">
+                        <button onclick="openChangeCarrierModal('${d.id}')" title="Сменить перевозчика" class="text-blue-600 hover:bg-blue-50 p-1"><i class="fa-solid fa-right-left text-xs"></i></button>
+                        <button onclick="deleteDirection('${d.id}')" title="Удалить маршрут" class="text-slate-400 hover:text-red-600 p-1"><i class="fa-solid fa-trash text-xs"></i></button>
+                    </div>
+                    <div class="font-bold text-slate-800 mb-1 pr-12">${d.number ? `<span class="text-blue-600">${d.number}</span> ` : ''}${d.name}</div>
+                    <div class="text-xs text-slate-500 mb-2"><i class="fa-solid fa-truck mr-1"></i>${getCarrierName(d.carrierId)}</div>
+                    <div class="text-xs text-slate-500 mb-3"><i class="fa-solid fa-road mr-1"></i>${d.info || '—'}</div>
+                    <div class="grid grid-cols-3 gap-2 text-center text-xs mb-2">
+                        <div class="bg-indigo-50 rounded p-2"><div class="font-bold text-indigo-700">${d.buses}</div><div class="text-indigo-600">Автобусов</div></div>
+                        <div class="bg-blue-50 rounded p-2"><div class="font-bold text-blue-700">${routes.length}</div><div class="text-blue-600">Рейсов</div></div>
+                        <div class="bg-amber-50 rounded p-2"><div class="font-bold text-amber-700">${revenue.toLocaleString('ru-RU')} ₽</div><div class="text-amber-600">Выручка</div></div>
+                    </div>
+                    <div class="text-xs text-rose-600 mb-1">Комиссия кассы: ${commission.toLocaleString('ru-RU')} ₽</div>
+                    <div class="text-xs text-slate-400">Цена по умолчанию: ${d.price.toLocaleString('ru-RU')} ₽</div>
+                </div>`;
+            }).join('');
+        }
+
+        // ВЫРУЧКА ПЕРЕВОЗЧИКА ПО МЕСЯЦАМ
+        function carrierMonthlyBreakdown(carrierId) {
+            const map = {};
+            state.routes.forEach(r => {
+                if (r.carrierId !== carrierId) return;
+                if (r.status === 'Отменен') return;
+                const { key, label } = parseDepartureMonth(r.departure);
+                if (!map[key]) map[key] = { key, label, revenue: 0, tickets: 0 };
+                map[key].revenue += routeRevenue(r);
+                map[key].tickets += Number(r.tickets);
+            });
+            // Всегда добавляем текущий месяц (МСК)
+            const nowKey = (() => {
+                const parts = new Intl.DateTimeFormat('ru-RU', { timeZone: 'Europe/Moscow', year: 'numeric', month: '2-digit' }).formatToParts(new Date());
+                const y = parts.find(p => p.type === 'year')?.value;
+                const m = parts.find(p => p.type === 'month')?.value;
+                return `${y}-${m}`;
+            })();
+            if (!map[nowKey]) {
+                const [y,m] = nowKey.split('-');
+                map[nowKey] = { key: nowKey, label: `${MONTHS_RU[Number(m)-1]} ${y}`, revenue: 0, tickets: 0 };
+            }
+            return Object.values(map).sort((a,b) => a.key.localeCompare(b.key));
+        }
+
+        function renderCarriers() {
+            const grid = document.getElementById('carriersGrid');
+            let grandRevenue = 0;
+            grid.innerHTML = state.carriers.map(c => {
+                const routes = state.routes.filter(r => r.carrierId === c.id);
+                const routesCount = routes.length;
+                const revenue = routes.reduce((s, r) => s + routeRevenue(r), 0);
+                grandRevenue += revenue;
+                const commission = Math.round(revenue * (state.commissionRate / 100));
+                const tickets = routes.reduce((s, r) => s + (r.status !== 'Отменен' ? Number(r.tickets) : 0), 0);
+                const stars = Math.round(c.rating);
+
+                const monthly = carrierMonthlyBreakdown(c.id);
+                const monthlyHtml = monthly.map(m => `
+                    <div class="flex justify-between items-center text-[11px] py-1 border-b border-amber-200/50 last:border-0">
+                        <span class="text-slate-600">${m.label}</span>
+                        <span class="font-semibold text-slate-800">${m.revenue.toLocaleString('ru-RU')} ₽ <span class="text-slate-400 font-normal">(${m.tickets} бил.)</span></span>
+                    </div>
+                `).join('');
+
+                return `
+                <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-100 relative">
+                    <button onclick="deleteCarrier('${c.id}')" title="Удалить перевозчика" class="absolute top-3 right-3 text-slate-400 hover:text-red-600 p-1"><i class="fa-solid fa-trash text-xs"></i></button>
+                    <div class="flex justify-between items-start mb-2 pr-6">
+                        <div class="font-bold text-slate-800">${c.name}</div>
+                    </div>
+                    <div class="text-xs text-slate-500 mb-3"><i class="fa-solid fa-phone mr-1"></i>${c.phone || '—'}</div>
+                    <div class="grid grid-cols-3 gap-2 text-center text-xs mb-2">
+                        <div class="bg-slate-50 rounded p-2"><div class="font-bold text-slate-800">${routesCount}</div><div class="text-slate-400">Рейсов</div></div>
+                        <div class="bg-emerald-50 rounded p-2"><div class="font-bold text-emerald-700">${c.good}</div><div class="text-emerald-600">Отзывов</div></div>
+                        <div class="bg-red-50 rounded p-2"><div class="font-bold text-red-700">${c.bad}</div><div class="text-red-600">Жалоб</div></div>
+                    </div>
+                    <div class="bg-amber-50 rounded-lg p-3 text-xs mb-2">
+                        <div class="flex justify-between"><span class="text-slate-600">Выручка за весь период:</span><b class="text-slate-800">${revenue.toLocaleString('ru-RU')} ₽</b></div>
+                        <div class="flex justify-between mt-1"><span class="text-slate-600">Билетов:</span><span>${tickets}</span></div>
+                        <div class="flex justify-between mt-1"><span class="text-slate-600">Комиссия кассы:</span><span class="text-rose-600">${commission.toLocaleString('ru-RU')} ₽</span></div>
+                        <div class="mt-2 pt-2 border-t border-amber-200">
+                            <div class="font-semibold text-slate-700 mb-1">По месяцам:</div>
+                            ${monthlyHtml}
+                        </div>
+                    </div>
+                    <div class="text-amber-400 text-sm">${'★'.repeat(stars)}${'☆'.repeat(5 - stars)} <span class="text-xs text-slate-400 ml-1">★ ${c.rating.toFixed(1)}</span></div>
+                </div>`;
+            }).join('');
+
+            const totalEl = document.getElementById('carriersTotal');
+            if (totalEl) {
+                totalEl.innerHTML = `Общая выручка перевозчиков за весь период: <b>${grandRevenue.toLocaleString('ru-RU')} ₽</b> · комиссия кассы: <b class="text-rose-600">${Math.round(grandRevenue * state.commissionRate / 100).toLocaleString('ru-RU')} ₽</b>`;
+            }
+        }
+
+        function renderReviews() {
+            const container = document.getElementById('reviewsList');
+            if (!state.reviews.length) {
+                container.innerHTML = '<div class="text-xs text-slate-400 p-3">Отзывов и жалоб пока нет.</div>';
+                document.getElementById('notifBadge').innerText = 0;
+                return;
+            }
+            container.innerHTML = state.reviews.slice(0, 30).map(r => `
+                <div class="p-3 rounded-lg border ${r.type === 'bad' ? 'bg-red-50 border-red-200' : 'bg-emerald-50 border-emerald-200'}">
+                    <div class="flex justify-between font-medium text-xs mb-1">
+                        <span>${r.author} ${r.type === 'bad' ? '⚠️ Жалоба' : '⭐ Отзыв'} → ${getCarrierName(r.carrierId)}</span>
+                        <span class="text-slate-400">${r.date}</span>
+                    </div>
+                    <p class="text-slate-700 text-xs">${r.text}</p>
+                </div>
+            `).join('');
+            document.getElementById('notifBadge').innerText = state.reviews.filter(r => r.type === 'bad').length;
+        }
+
+        function renderUsers() {
+            const tbody = document.getElementById('usersTableBody');
+            if (!tbody) return;
+            tbody.innerHTML = state.users.map((u, idx) => `
+                <tr class="hover:bg-slate-50">
+                    <td class="px-4 py-3 font-mono text-slate-700">${u.username}</td>
+                    <td class="px-4 py-3">${u.name || '—'}</td>
+                    <td class="px-4 py-3 text-xs text-slate-500">${u.role === 'owner' ? 'Владелец' : 'Пользователь'}</td>
+                    <td class="px-4 py-3"><span class="px-2 py-0.5 rounded-full text-xs font-medium ${u.blocked ? 'badge-blocked' : 'badge-active'}">${u.blocked ? 'Заблокирован' : 'Активен'}</span></td>
+                    <td class="px-4 py-3 text-right space-x-1">
+                        <button onclick="openEditUserModal(${idx})" title="Редактировать" class="text-blue-600 hover:bg-blue-50 p-1.5 rounded"><i class="fa-solid fa-pen"></i></button>
+                        <button onclick="toggleBlockUser(${idx})" title="${u.blocked ? 'Разблокировать' : 'Заблокировать'}" class="text-${u.blocked ? 'emerald' : 'red'}-600 hover:bg-${u.blocked ? 'emerald' : 'red'}-50 p-1.5 rounded"><i class="fa-solid fa-${u.blocked ? 'unlock' : 'ban'}"></i></button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        // ---------- ДЕЙСТВИЯ ----------
+        function cancelRoute(id) {
+            const route = state.routes.find(r => r.id === id);
+            if (!route) return;
+            const refundAmount = Number(route.price) * Number(route.tickets);
+            const ticketsRefunded = Number(route.tickets);
+
+            route.status = "Отменен";
+            route.paid = false;
+
+            // Фиксируем возврат
+            if (refundAmount > 0) {
+                state.refunds.unshift({
+                    routeId: route.id,
+                    route: route.route,
+                    client: route.client,
+                    amount: refundAmount,
+                    date: mskNowString()
+                });
+            }
+
+            // Уменьшаем общий счётчик купленных билетов на возвращённые
+            state.totalTickets = Math.max(0, state.totalTickets - ticketsRefunded);
+
+            route.tickets = 0;
+
+            const carrier = state.carriers.find(c => c.id === route.carrierId);
+            if (carrier) {
+                carrier.bad += 1;
+                carrier.rating = Math.max(1, +(carrier.rating - 0.2).toFixed(1));
+            }
+            state.reviews.unshift({
+                type: "bad", carrierId: route.carrierId, author: route.client,
+                text: `Жалоба: Рейс ${route.route} (отправление ${route.departure}) был отменен! Деньги за билеты возвращены (${refundAmount.toLocaleString('ru-RU')} ₽).`,
+                date: mskNowString()
+            });
+            saveState();
+        }
+
+        function completeRoute(id) {
+            const route = state.routes.find(r => r.id === id);
+            if (!route) return;
+            route.status = "Завершен";
+            route.paid = true;
+            const carrier = state.carriers.find(c => c.id === route.carrierId);
+            if (carrier) {
+                carrier.good += 1;
+                carrier.rating = Math.min(5, +(carrier.rating + 0.1).toFixed(1));
+            }
+            state.reviews.unshift({
+                type: "good", carrierId: route.carrierId, author: route.client,
+                text: `Отличный выезд по маршруту ${route.route} (${route.departure})! Автобусы в отличном состоянии, всё прошло по расписанию.`,
+                date: mskNowString()
+            });
+            saveState();
+        }
+
+        function deleteRoute(id) {
+            if (!currentUser.isOwner) { alert('Только владелец может удалять рейсы.'); return; }
+            if (!confirm('Удалить рейс безвозвратно?')) return;
+            state.routes = state.routes.filter(r => r.id !== id);
+            saveState();
+        }
+
+        function deleteDirection(id) {
+            if (!currentUser.isOwner) { alert('Только владелец может удалять маршруты.'); return; }
+            if (!confirm('Удалить маршрут? Рейсы этого маршрута останутся, но будут без маршрута.')) return;
+            state.directions = state.directions.filter(d => d.id !== id);
+            state.routes.forEach(r => { if (r.directionId === id) r.directionId = null; });
+            saveState();
+        }
+
+        function deleteCarrier(id) {
+            if (!currentUser.isOwner) { alert('Только владелец может удалять перевозчиков.'); return; }
+            if (!confirm('Удалить перевозчика? У его рейсов и маршрутов перевозчик станет «Не указан».')) return;
+            state.carriers = state.carriers.filter(c => c.id !== id);
+            state.routes.forEach(r => { if (r.carrierId === id) r.carrierId = null; });
+            state.directions.forEach(d => { if (d.carrierId === id) d.carrierId = null; });
+            saveState();
+        }
+
+        function clearReviews() {
+            if (!currentUser.isOwner) { alert('Только владелец может очищать отзывы.'); return; }
+            if (!confirm('Удалить все отзывы и жалобы?')) return;
+            state.reviews = [];
+            saveState();
+        }
+
+        function clearClients() {
+            if (!currentUser.isOwner) { alert('Только владелец может очищать клиентов.'); return; }
+            if (!confirm('Очистить клиентов? Имена клиентов у рейсов сбросятся, счётчик клиентов обнулится.')) return;
+            state.routes.forEach(r => { r.client = "Ожидание пассажиров"; });
+            state.totalTickets = 0;
+            saveState();
+        }
+
+        function clearTickets() {
+            if (!currentUser.isOwner) { alert('Только владелец может очищать билеты.'); return; }
+            if (!confirm('Обнулить все билеты и продажи? Рейсы вернутся в статус «Подтверждено», выручка и комиссия обнулятся.')) return;
+            state.routes.forEach(r => {
+                r.tickets = 0;
+                r.paid = true;
+                if (r.status !== "Отменен") r.status = "Подтверждено";
+            });
+            state.totalTickets = 0;
+            saveState();
+        }
+
+        function openChangeCarrierModal(dirId) {
+            if (!currentUser.isOwner) { alert('Только владелец может менять перевозчика.'); return; }
+            const d = state.directions.find(x => x.id === dirId);
+            if (!d) return;
+            document.getElementById('changeCarrierDirId').value = dirId;
+            document.getElementById('changeCarrierSelect').innerHTML =
+                state.carriers.map(c => `<option value="${c.id}" ${c.id === d.carrierId ? 'selected' : ''}>${c.name}</option>`).join('');
+            document.getElementById('changeCarrierModal').classList.remove('hidden');
+            document.getElementById('changeCarrierModal').classList.add('flex');
+        }
+        function closeChangeCarrierModal() {
+            document.getElementById('changeCarrierModal').classList.add('hidden');
+            document.getElementById('changeCarrierModal').classList.remove('flex');
+        }
+        function saveChangeCarrier() {
+            const dirId = document.getElementById('changeCarrierDirId').value;
+            const newCarrier = document.getElementById('changeCarrierSelect').value;
+            const d = state.directions.find(x => x.id === dirId);
+            if (d) {
+                d.carrierId = newCarrier;
+                state.routes.forEach(r => { if (r.directionId === dirId) r.carrierId = newCarrier; });
+                saveState();
+            }
+            closeChangeCarrierModal();
+        }
+
+        // ---------- ПОЛЬЗОВАТЕЛИ ----------
+        function toggleBlockUser(idx) {
+            if (!currentUser.isOwner) return;
+            const u = state.users[idx];
+            if (!u) return;
+            u.blocked = !u.blocked;
+            saveState();
+        }
+        function openEditUserModal(idx) {
+            if (!currentUser.isOwner) return;
+            const u = state.users[idx];
+            if (!u) return;
+            document.getElementById('editUserIndex').value = idx;
+            document.getElementById('editUserLogin').value = u.username;
+            document.getElementById('editUserName').value = u.name || '';
+            document.getElementById('editUserModal').classList.remove('hidden');
+            document.getElementById('editUserModal').classList.add('flex');
+        }
+        function closeEditUserModal() {
+            document.getElementById('editUserModal').classList.add('hidden');
+            document.getElementById('editUserModal').classList.remove('flex');
+        }
+        function saveEditUser() {
+            const idx = Number(document.getElementById('editUserIndex').value);
+            const u = state.users[idx];
+            if (!u) return;
+            const newLogin = document.getElementById('editUserLogin').value.trim();
+            if (newLogin && newLogin !== u.username && (newLogin === 'admin' || state.users.some((x,i) => i !== idx && x.username === newLogin))) {
+                alert('Логин уже занят!'); return;
+            }
+            u.username = newLogin || u.username;
+            u.name = document.getElementById('editUserName').value.trim();
+            closeEditUserModal();
+            saveState();
+        }
+
+        // ---------- ПРОФИЛЬ ----------
+        function openProfileModal() {
+            document.getElementById('profileLogin').value = currentUser.username;
+            document.getElementById('profileName').value = currentUser.isOwner ? currentUser.name : (state.users.find(x => x.username === currentUser.username)?.name || currentUser.name);
+            document.getElementById('profilePassword').value = '';
+            document.getElementById('profileModal').classList.remove('hidden');
+            document.getElementById('profileModal').classList.add('flex');
+        }
+        function closeProfileModal() {
+            document.getElementById('profileModal').classList.add('hidden');
+            document.getElementById('profileModal').classList.remove('flex');
+        }
+        document.getElementById('profileForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const newLogin = document.getElementById('profileLogin').value.trim();
+            const newName = document.getElementById('profileName').value.trim();
+            const newPass = document.getElementById('profilePassword').value;
+
+            if (currentUser.isOwner) {
+                currentUser.name = newName || currentUser.name;
+                currentUser.username = newLogin || currentUser.username;
+                updateUserUI();
+                closeProfileModal();
+                return;
+            }
+            const u = state.users.find(x => x.username === currentUser.username);
+            if (!u) return;
+            if (newLogin && newLogin !== u.username && (newLogin === 'admin' || state.users.some(x => x.username === newLogin))) {
+                alert('Логин уже занят!'); return;
+            }
+            if (newLogin) { u.username = newLogin; currentUser.username = newLogin; }
+            if (newName) { u.name = newName; currentUser.name = newName; }
+            if (newPass) u.password = newPass;
+            updateUserUI();
+            saveState();
+            closeProfileModal();
+        });
+
+        // ---------- АДМИН-НАСТРОЙКИ ----------
+        function fillAdminSettings() {
+            document.getElementById('adminCommission').value = state.commissionRate;
+            document.getElementById('adminDefaultPrice').value = state.defaultPrice;
+            document.getElementById('adminDefaultCapacity').value = state.defaultCapacity;
+            document.getElementById('adminTargetRatio').value = Math.round(state.defaultTargetRatio * 100);
+            document.getElementById('adminAiInterval').value = state.aiIntervalSec;
+        }
+        function saveAdminCommission() {
+            const v = parseFloat(document.getElementById('adminCommission').value);
+            if (!isNaN(v) && v >= 0 && v <= 50) { state.commissionRate = v; saveState(); }
+        }
+        function saveAdminDefaultPrice() {
+            const v = Number(document.getElementById('adminDefaultPrice').value);
+            if (v >= 50) { state.defaultPrice = v; saveState(); }
+        }
+        function saveAdminDefaultCapacity() {
+            const v = Number(document.getElementById('adminDefaultCapacity').value);
+            if (v >= 10) { state.defaultCapacity = v; saveState(); }
+        }
+        function saveAdminTargetRatio() {
+            const v = Number(document.getElementById('adminTargetRatio').value);
+            if (v >= 85 && v <= 99) { state.defaultTargetRatio = v / 100; saveState(); }
+        }
+        function saveAdminAiInterval() {
+            const v = Number(document.getElementById('adminAiInterval').value);
+            if (v >= 1 && v <= 60) {
+                state.aiIntervalSec = v;
+                saveState();
+                restartAI();
+            }
+        }
+
+        // ---------- МОДАЛКИ ----------
+        function setRouteNowMSK() {
+            const { date, time } = mskNowDateInputs();
+            document.getElementById('newRouteDate').value = date;
+            document.getElementById('newRouteTime').value = time;
+        }
+        function setDtNowMSK() {
+            const { date, time } = mskNowDateInputs();
+            document.getElementById('dtDate').value = date;
+            document.getElementById('dtTime').value = time;
+        }
+
+        function openAddRouteModal() {
+            setRouteNowMSK();
+            document.getElementById('newRouteDirection').innerHTML = '<option value="">— Новый маршрут —</option>' +
+                state.directions.map(d => `<option value="${d.id}">${d.number ? d.number + ' ' : ''}${d.name}</option>`).join('');
+            document.getElementById('newRouteCarrier').innerHTML =
+                state.carriers.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+            document.getElementById('newRouteCapacity').value = state.defaultCapacity;
+            document.getElementById('newRoutePrice').value = state.defaultPrice;
+            document.getElementById('addRouteModal').classList.remove('hidden');
+            document.getElementById('addRouteModal').classList.add('flex');
+        }
+        function closeAddRouteModal() {
+            document.getElementById('addRouteModal').classList.add('hidden');
+            document.getElementById('addRouteModal').classList.remove('flex');
+        }
+        function onDirectionSelect() {
+            const id = document.getElementById('newRouteDirection').value;
+            if (!id) return;
+            const d = state.directions.find(x => x.id === id);
+            if (!d) return;
+            document.getElementById('newRouteName').value = d.name;
+            document.getElementById('newRouteCarrier').value = d.carrierId;
+            document.getElementById('newRouteBuses').value = d.buses;
+            document.getElementById('newRoutePrice').value = d.price;
+        }
+        document.getElementById('addRouteForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const dateVal = document.getElementById('newRouteDate').value;
+            const timeVal = document.getElementById('newRouteTime').value;
+            const [y, m, d] = dateVal.split('-');
+            const departure = `${d}.${m}.${y} ${timeVal}`;
+
+            let directionId = document.getElementById('newRouteDirection').value;
+            let routeName = document.getElementById('newRouteName').value.trim();
+            const carrierId = document.getElementById('newRouteCarrier').value;
+            const buses = Number(document.getElementById('newRouteBuses').value);
+            const capacity = Number(document.getElementById('newRouteCapacity').value);
+            const price = Number(document.getElementById('newRoutePrice').value);
+
+            if (!routeName) {
+                const dir = state.directions.find(x => x.id === directionId);
+                routeName = dir ? dir.name : "Без названия";
+            }
+            if (!directionId) {
+                const existing = state.directions.find(x => x.name.toLowerCase() === routeName.toLowerCase());
+                if (existing) {
+                    directionId = existing.id;
+                } else {
+                    directionId = "d" + Date.now();
+                    state.directions.push({ id: directionId, number: "", name: routeName, carrierId, buses, price, info: "" });
+                }
+            }
+            state.routes.unshift({
+                id: 10200 + Math.floor(Math.random() * 900),
+                departure, directionId, route: routeName, carrierId,
+                client: "Ожидание пассажиров", tickets: 0, buses, capacity, price,
+                status: "Подтверждено", paid: true,
+                targetRatio: state.defaultTargetRatio
+            });
+            closeAddRouteModal();
+            saveState();
+        });
+
+        function openAddDirectionModal() {
+            document.getElementById('newDirCarrier').innerHTML =
+                state.carriers.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+            document.getElementById('newDirPrice').value = state.defaultPrice;
+            document.getElementById('newDirNumber').value = "";
+            document.getElementById('newDirName').value = "";
+            document.getElementById('newDirInfo').value = "";
+            document.getElementById('addDirectionModal').classList.remove('hidden');
+            document.getElementById('addDirectionModal').classList.add('flex');
+        }
+        function closeAddDirectionModal() {
+            document.getElementById('addDirectionModal').classList.add('hidden');
+            document.getElementById('addDirectionModal').classList.remove('flex');
+        }
+        document.getElementById('addDirectionForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            state.directions.push({
+                id: "d" + Date.now(),
+                number: document.getElementById('newDirNumber').value.trim(),
+                name: document.getElementById('newDirName').value,
+                carrierId: document.getElementById('newDirCarrier').value,
+                buses: Number(document.getElementById('newDirBuses').value),
+                price: Number(document.getElementById('newDirPrice').value),
+                info: document.getElementById('newDirInfo').value
+            });
+            closeAddDirectionModal();
+            saveState();
+        });
+
+        function openAddCarrierModal() {
+            document.getElementById('addCarrierModal').classList.remove('hidden');
+            document.getElementById('addCarrierModal').classList.add('flex');
+        }
+        function closeAddCarrierModal() {
+            document.getElementById('addCarrierModal').classList.add('hidden');
+            document.getElementById('addCarrierModal').classList.remove('flex');
+        }
+        document.getElementById('addCarrierForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            state.carriers.push({
+                id: "c" + Date.now(),
+                name: document.getElementById('newCarrierName').value,
+                phone: document.getElementById('newCarrierPhone').value,
+                rating: 5.0, good: 0, bad: 0
+            });
+            closeAddCarrierModal();
+            saveState();
+        });
+
+        function openPriceModal(id) {
+            const r = state.routes.find(x => x.id === id);
+            if (!r) return;
+            document.getElementById('priceRouteId').value = id;
+            document.getElementById('priceInput').value = r.price;
+            document.getElementById('priceModal').classList.remove('hidden');
+            document.getElementById('priceModal').classList.add('flex');
+        }
+        function closePriceModal() {
+            document.getElementById('priceModal').classList.add('hidden');
+            document.getElementById('priceModal').classList.remove('flex');
+        }
+        function savePrice() {
+            const id = Number(document.getElementById('priceRouteId').value);
+            const newPrice = Number(document.getElementById('priceInput').value);
+            const r = state.routes.find(x => x.id === id);
+            if (r && newPrice >= 50) {
+                r.price = newPrice;
+                saveState();
+            }
+            closePriceModal();
+        }
+
+        function openDatetimeModal(id) {
+            const r = state.routes.find(x => x.id === id);
+            if (!r) return;
+            document.getElementById('dtRouteId').value = id;
+            const parts = r.departure.split(' ');
+            if (parts.length === 2) {
+                const [dd, mm, yyyy] = parts[0].split('.');
+                document.getElementById('dtDate').value = `${yyyy}-${mm}-${dd}`;
+                document.getElementById('dtTime').value = parts[1];
+            } else {
+                setDtNowMSK();
+            }
+            document.getElementById('datetimeModal').classList.remove('hidden');
+            document.getElementById('datetimeModal').classList.add('flex');
+        }
+        function closeDatetimeModal() {
+            document.getElementById('datetimeModal').classList.add('hidden');
+            document.getElementById('datetimeModal').classList.remove('flex');
+        }
+        function saveDatetime() {
+            const id = Number(document.getElementById('dtRouteId').value);
+            const dateVal = document.getElementById('dtDate').value;
+            const timeVal = document.getElementById('dtTime').value;
+            const r = state.routes.find(x => x.id === id);
+            if (r && dateVal && timeVal) {
+                const [y, m, d] = dateVal.split('-');
+                r.departure = `${d}.${m}.${y} ${timeVal}`;
+                saveState();
+            }
+            closeDatetimeModal();
+        }
+
+        function exportData() {
+            const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+            const a = document.createElement("a");
+            a.href = URL.createObjectURL(blob);
+            a.download = "data.json";
+            a.click();
+        }
+
+        // ---------- ИИ-МАССОВКА ----------
+        function demandWeight(hour) {
+            if (hour >= 7 && hour <= 9) return 1.6;
+            if (hour >= 17 && hour <= 20) return 1.8;
+            if (hour >= 10 && hour <= 16) return 1.2;
+            if (hour >= 21 && hour <= 23) return 0.9;
+            if (hour >= 0 && hour <= 5) return 0.25;
+            return 1.0;
+        }
+
+        function startAISimulation() {
+            if (aiTimer) clearInterval(aiTimer);
+            aiTimer = setInterval(() => {
+                // Используем реальный час по Москве для спроса
+                const mskHour = Number(new Intl.DateTimeFormat('ru-RU', { timeZone: 'Europe/Moscow', hour: '2-digit', hour12: false }).format(new Date()));
+
+                state.routes.forEach(r => {
+                    if (r.status === "Отменен" || r.status === "Завершен") return;
+                    const totalSeats = r.buses * r.capacity;
+                    const targetSeats = Math.floor(totalSeats * r.targetRatio);
+                    if (r.tickets >= targetSeats) return;
+
+                    const w = demandWeight(mskHour);
+                    const remaining = targetSeats - r.tickets;
+                    let buy = Math.max(1, Math.floor(remaining * 0.12 * w));
+                    buy = Math.min(buy, remaining);
+
+                    if (buy > 0) {
+                        r.tickets += buy;
+                        state.totalTickets += buy;
+                        r.client = names[Math.floor(Math.random() * names.length)];
+                        r.paid = true;
+                    }
+
+                    if (r.tickets >= targetSeats) {
+                        r.status = "Завершен";
+                        const carrier = state.carriers.find(c => c.id === r.carrierId);
+                        if (carrier) {
+                            carrier.good += 1;
+                            carrier.rating = Math.min(5, +(carrier.rating + 0.1).toFixed(1));
+                        }
+                        state.reviews.unshift({
+                            type: "good", carrierId: r.carrierId, author: r.client || "Пассажир",
+                            text: `Рейс ${r.route} (${r.departure}) полностью выкуплен (${Math.round(r.tickets/totalSeats*100)}%). Спасибо, что выбрали Автовокзал г. Серпов!`,
+                            date: mskNowString()
+                        });
+                    }
+                });
+
+                saveState();
+            }, Math.max(500, state.aiIntervalSec * 1000));
+        }
+        function restartAI() {
+            if (aiTimer) clearInterval(aiTimer);
+            startAISimulation();
+        }
+
+        // ---------- ИНИЦИАЛИЗАЦИЯ ----------
+        setAuthScreen(pendingScreenMode);
+        applyScreenMode();
+        renderAll();
+    </script>
+</body>
+</html>
